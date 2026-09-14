@@ -1,0 +1,6 @@
+{
+  "artifact": "taf-sniffles-v2.8.1-r1",
+  "schema": "taffish.build/v1",
+  "source_sha256": "8e631196fe6799a1b249f3c290e46db55a432733cfec65c1cbd72f71834eb912",
+  "wrapper_sha256": "640d0b31710cc36eb014ff66527e6595b8b934f143aa37e9526003f9550da3fe"
+}

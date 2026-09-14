@@ -1,94 +1,82 @@
-taf-sniffles 2.8.0-r1
+sniffles 2.8.1-r1
 
-TAFFISH wrapper for Sniffles2, a long-read structural variant caller for
-PacBio and Oxford Nanopore alignments.
+Purpose:
+  Call structural variants from sorted, indexed long-read BAM/CRAM alignments.
 
 Usage:
-  taf-sniffles [TAF-APP-OPTION]
-  taf-sniffles -- [SNIFFLES-OPTION...]
-  taf-sniffles sniffles [SNIFFLES-OPTION...]
-  taf-sniffles samtools [SAMTOOLS-ARGS...]
-
-TAF app options:
-  -h, --help       Show this help text
-  -v, --version    Show the TAFFISH package version
-  --compile        Print the generated runner
-  --               Stop parsing TAFFISH wrapper options
-
-Upstream help:
+  taf-sniffles sniffles --input sample.bam --vcf sample.vcf --threads 8
   taf-sniffles -- --help
-  taf-sniffles -- --expert-help
-  taf-sniffles -- --version
+  taf-sniffles sniffles --expert-help
+
+Common tasks:
+  Make reusable candidates:
+    taf-sniffles sniffles --input sample.bam --snf sample.snf --threads 8
+  Combine samples (SNF files must come from compatible Sniffles versions):
+    taf-sniffles sniffles --input one.snf two.snf --vcf cohort.vcf
+  Use CRAM and the exact matching reference:
+    taf-sniffles sniffles --input sample.cram --reference reference.fa --vcf sample.vcf
+  Include rare/mosaic calls only when appropriate for your analysis:
+    taf-sniffles sniffles --input sample.bam --vcf mosaic.vcf --mosaic
+  Check an alignment; compress and index a VCF:
+    taf-sniffles samtools quickcheck sample.bam
+    taf-sniffles bgzip -c sample.vcf > sample.vcf.gz
+    taf-sniffles tabix -p vcf sample.vcf.gz
+
+Required inputs:
+  BAM/CRAM must be coordinate-sorted with a matching BAI/CSI/CRAI.
+  Reference FASTA must match the alignments and have an existing .fai index.
+  For shared read-only input, prepare all indexes before mounting the directory.
+  The current directory is mounted; use relative paths there, or bind other paths.
+
+Common options:
+  --threads N: CPU workers; choose for your allocation.
+  --minsvlen 50: strict minimum length in 2.8.1.
+  --minsvlen '~50': allow upstream's length-refinement leeway (the new default).
+  --minsupport N or auto: minimum support; select for your experiment.
+  --tmp-dir DIR: existing writable scratch; a missing directory falls back to /tmp.
+  --regions regions.bed: restrict the calling region.
+  --reference reference.fa: CRAM decoding and explicit allele sequence output.
+  --tandem-repeats FILE: optional BED matching your reference build.
+  --allow-overwrite: replace existing output deliberately; otherwise use a new name.
+
+Key outputs:
+  --vcf: variant calls, optionally .vcf.gz with its index.
+  --snf: candidate records for subsequent multi-sample calling, not a VCF.
+
+Bundled optional annotations:
+  Select only the matching assembly; these are already available to every user:
+  /opt/sniffles/share/annotations/human_GRCh38_no_alt_analysis_set.trf.bed
+  /opt/sniffles/share/annotations/human_hs37d5.trf.bed
+  Pass one with --tandem-repeats; omit the option to disable. No download is needed.
+
+Backend-specific use:
+  Work in a writable output directory containing sample.bam and its index:
+  Docker:    TAFFISH_CONTAINER_BACKEND=docker taf-sniffles sniffles --input sample.bam --vcf calls.vcf
+  Podman:    TAFFISH_CONTAINER_BACKEND=podman taf-sniffles sniffles --input sample.bam --vcf calls.vcf
+  Apptainer: TAFFISH_CONTAINER_BACKEND=apptainer taf-sniffles sniffles --input sample.bam --vcf calls.vcf
+  Share administrator-prepared inputs from /srv/sniffles-inputs read-only:
+  Docker:
+    TAFFISH_CONTAINER_BACKEND=docker TAFFISH_DOCKER_RUN_ARGS="-v /srv/sniffles-inputs:/inputs:ro" taf-sniffles sniffles --input /inputs/sample.bam --vcf calls.vcf
+  Podman:
+    TAFFISH_CONTAINER_BACKEND=podman TAFFISH_PODMAN_RUN_ARGS="-v /srv/sniffles-inputs:/inputs:ro" taf-sniffles sniffles --input /inputs/sample.bam --vcf calls.vcf
+  Apptainer:
+    TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_APPTAINER_RUN_ARGS="--bind /srv/sniffles-inputs:/inputs:ro" taf-sniffles sniffles --input /inputs/sample.bam --vcf calls.vcf
+  Linux amd64/arm64 images are native. Apptainer requires Linux, not macOS;
+  on macOS use Docker or Podman. Keep shared inputs read-only, outputs writable.
+
+Immediate notes:
+  Genotype known sites: taf-sniffles sniffles --input sample.bam --genotype-vcf known.vcf --vcf genotyped.vcf --sample-id CURRENT
+  This writes one newly genotyped sample (default SAMPLE), not the old input samples.
+  Calling is offline. Provide CRAM references explicitly to avoid remote resolution.
+  No GPU or graphical interface is needed. Start with a new output filename.
+  A missing index, mismatched contig names or an unwritable output/scratch can fail.
+
+More help:
   taf-sniffles sniffles --help
+  https://github.com/taffish/sniffles
 
-Recommended Sniffles calls:
-  taf-sniffles -- --input sample.bam --vcf sample.vcf --threads 8
-  taf-sniffles -- --input sample.bam --vcf sample.vcf.gz --threads 8
-  taf-sniffles -- --input sample.bam --snf sample.snf --threads 8
-  taf-sniffles -- --input sample.bam --vcf sample.vcf --snf sample.snf --threads 8
-  taf-sniffles -- --input sample.bam --vcf mosaic.vcf --mosaic --threads 8
-  taf-sniffles -- --input sample.bam --genotype-vcf known.vcf --vcf genotyped.vcf
-
-Population calling:
-  taf-sniffles -- --input sample1.bam --snf sample1.snf
-  taf-sniffles -- --input sample2.bam --snf sample2.snf
-  taf-sniffles -- --input sample1.snf sample2.snf --vcf cohort.vcf
-
-  Or use a TSV sample list accepted by upstream Sniffles:
-    taf-sniffles -- --input snf_files.tsv --vcf cohort.vcf
-
-Optional companion commands:
-  taf-sniffles samtools quickcheck sample.bam
-  taf-sniffles bgzip -c sample.vcf > sample.vcf.gz
-  taf-sniffles tabix -p vcf sample.vcf.gz
-
-Common upstream options:
-  -i, --input IN...        Sorted and indexed BAM/CRAM, or SNF files/list
-  -v, --vcf OUT.vcf        VCF output; .vcf.gz triggers bgzip and tabix index
-  --snf OUT.snf            Candidate file for later multi-sample calling
-  --reference ref.fa       Reference FASTA, needed to emit deletion sequences
-  --regions regions.bed    Restrict calling to BED intervals
-  --mosaic                 Mosaic/somatic-like SV mode
-  --genotype-vcf known.vcf Force-call/genotype known SVs
-  --tandem-repeats bed     Optional tandem-repeat annotation BED
-  --threads N              Parallel threads; default upstream value is 4
-  --all-contigs            Include short contigs that are otherwise skipped
-
-Packaged commands and resources:
-  sniffles   Sniffles2 2.8.0
-  samtools   Samtools 1.22.1 helper for BAM/CRAM checks
-  bgzip      HTSlib compression helper
-  tabix      HTSlib indexing helper
-  python     Python 3.10.15 runtime with pysam, edlib, psutil, numpy, pyspoa/spoa
-
-  Optional upstream tandem-repeat BED files are available under:
-    /opt/sniffles/share/annotations/
-
-Notes:
-  - This app calls sniffles by default.
-  - Because most upstream Sniffles options start with '-', ordinary Sniffles
-    runs should use the -- form shown above.
-  - Inputs should be coordinate-sorted and indexed BAM/CRAM files from long-read
-    aligners such as minimap2 or ngmlr.
-  - CRAM input normally needs the matching reference FASTA to be available.
-  - This app does not align reads, sort/index BAMs for production data, provide
-    reference genomes, or bundle cohort-specific reference resources.
-  - Smoke tests create a tiny indexed BAM and verify VCF/SNF write paths. They
-    do not benchmark structural variant sensitivity on production datasets.
-
-Container:
-  image: ghcr.io/taffish/sniffles:2.8.0-r1
-  supported native platforms: linux/amd64, linux/arm64
-  supported backends: apptainer, podman, docker
-
-License:
-  TAFFISH app packaging: Apache-2.0.
-  Upstream software: MIT.
-  Bundled components, data, models, and external resources keep their own
-  license terms.
-
-Upstream:
-  project: Sniffles2
-  source:  https://github.com/fritzsedlazeck/Sniffles
-  release: https://github.com/fritzsedlazeck/Sniffles/releases/tag/v2.8.0
-  docs:    https://github.com/fritzsedlazeck/Sniffles#readme
+Wrapper options:
+  taf-sniffles --help       Show this TAFFISH help.
+  taf-sniffles --version    Show TAFFISH wrapper version.
+  taf-sniffles --compile    Print the generated wrapper shell.
+  taf-sniffles -- --version Show the upstream version.

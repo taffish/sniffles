@@ -1,0 +1,49 @@
+[package]
+name = "sniffles"
+kind = "tool"
+version = "2.8.1"
+release = 1
+license = "Apache-2.0"
+main = "src/main.taf"
+
+[repository]
+url = "https://github.com/taffish/sniffles"
+
+[command]
+name = "taf-sniffles"
+
+[runtime]
+pipe = true
+command_mode = true
+
+[container]
+image = "ghcr.io/taffish/sniffles:2.8.1-r1"
+dockerfile = "docker/Dockerfile"
+build_platforms = "linux/amd64,linux/arm64"
+
+[meta]
+domain = "bio"
+categories = ["structural-variation", "variant-calling", "long-read", "genomics", "bam", "vcf"]
+keywords = ["Sniffles2", "sniffles", "structural variant", "SV", "long-read", "PacBio", "Oxford Nanopore", "BAM", "CRAM", "VCF", "SNF", "mosaic", "population calling", "genotyping"]
+description = "Sniffles2 2.8.1 runtime for long-read structural variant calling from sorted and indexed BAM/CRAM alignments."
+
+[upstream]
+name = "Sniffles2"
+type = "github"
+repo = "fritzsedlazeck/Sniffles"
+homepage = "https://github.com/fritzsedlazeck/Sniffles"
+manual = "https://github.com/fritzsedlazeck/Sniffles#readme"
+release_url = "https://github.com/fritzsedlazeck/Sniffles/releases/tag/v2.8.1"
+downloads = "https://pypi.org/project/sniffles/2.8.1/, https://github.com/fritzsedlazeck/Sniffles/archive/refs/tags/v2.8.1.tar.gz"
+version = "2.8.1"
+license = "MIT"
+citation = "Smolka et al. 2024, Detection of mosaic and population-level structural variants with Sniffles2; Sedlazeck et al. 2018, Accurate detection of complex structural variations using single-molecule sequencing"
+doi = "10.1038/s41587-023-02024-y; 10.1038/s41592-018-0001-7"
+watch = "tags"
+strip_prefix = "v"
+
+[smoke]
+backend = "docker"
+timeout = 600
+exist = ["sniffles", "python", "samtools", "bgzip", "tabix", "bash", "sh", "grep", "sed", "awk"]
+test = ["python /opt/sniffles/share/sniffles-smoke.py identity", "python /opt/sniffles/share/sniffles-smoke.py dependencies", "python /opt/sniffles/share/sniffles-smoke.py notices", "python /opt/sniffles/share/sniffles-smoke.py call", "python /opt/sniffles/share/sniffles-smoke.py cohort", "python /opt/sniffles/share/sniffles-smoke.py cram", "python /opt/sniffles/share/sniffles-smoke.py genotype", "python /opt/sniffles/share/test-vcf-compat.py"]

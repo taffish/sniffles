@@ -1,0 +1,69 @@
+--- a/vcf.py
++++ b/vcf.py
+@@ -433,7 +433,7 @@
+ 
+     def rewrite_genotype(self, svcall):
+         parts_no_gt = svcall.raw_vcf_line.split("\t")[:8]
+-        gt_format = self.config.genotype_format
++        gt_format = self.genotype_format
+         if svcall.genotype_match_sv != None:
+             if len(svcall.genotype_match_sv.genotypes) > 0:
+                 gt = svcall.genotype_match_sv.genotypes[0]
+@@ -451,7 +451,13 @@
+         self.write_raw("\t".join(parts))
+ 
+     def rewrite_header_genotype(self, orig_header):
+-        header_lines = orig_header.split("\n")
++        header_lines = orig_header.splitlines()
++        if (not header_lines or not header_lines[-1].startswith("#CHROM\t")
++                or len(header_lines[-1].split("\t")) < 8):
++            raise ValueError("Genotype VCF header must end with a #CHROM column line")
++        # Genotype mode writes one newly genotyped sample, not the input samples.
++        samples_header = "\t".join(sample_id for _, sample_id in self.config.sample_ids_vcf)
++        header_lines[-1] = "\t".join(header_lines[-1].split("\t")[:8]) + "\tFORMAT\t" + samples_header
+         header_lines.insert(1, '##genotypeFileDate="' + self.config.start_date + '"')
+         header_lines.insert(1, '##genotypeCommand="' + self.config.command + '"')
+         header_lines.insert(1, f"##genotypeSource={self.config.version}_{self.config.build}")
+@@ -465,21 +471,25 @@
+             "DR": False,
+             "DV": False,
+         }
++        if self.config.phase:
++            has_gt_headers["PS"] = False
+         for header_line in header_lines:
+             for gt in has_gt_headers.keys():
+                 if "##FORMAT=<ID=" + gt + "," in header_line:
+                     has_gt_headers[gt] = True
+ 
+         if not has_gt_headers["GT"]:
+-            header_lines.insert(len(header_lines)-2, '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">')
+-        if not has_gt_headers["GQ"]:
+-            header_lines.insert(len(header_lines)-2, '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">')
++            header_lines.insert(len(header_lines)-1, '##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">')
++        if not has_gt_headers["GQ"]:
++            header_lines.insert(len(header_lines)-1, '##FORMAT=<ID=GQ,Number=1,Type=Integer,Description="Genotype quality">')
+         if not has_gt_headers["DR"]:
+-            header_lines.insert(len(header_lines)-2, '##FORMAT=<ID=DR,Number=1,Type=Integer,Description="Number of reference reads">')
++            header_lines.insert(len(header_lines)-1, '##FORMAT=<ID=DR,Number=1,Type=Integer,Description="Number of reference reads">')
+         if not has_gt_headers["DV"]:
+-            header_lines.insert(len(header_lines)-2, '##FORMAT=<ID=DV,Number=1,Type=Integer,Description="Number of variant reads">')
++            header_lines.insert(len(header_lines)-1, '##FORMAT=<ID=DV,Number=1,Type=Integer,Description="Number of variant reads">')
++        if self.config.phase and not has_gt_headers["PS"]:
++            header_lines.insert(len(header_lines)-1, '##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">')
+ 
+-        self.write_raw("\n".join(header_lines), endl="")
++        self.write_raw("\n".join(header_lines))
+ 
+     def close(self):
+         self.handle.close()
+--- a/sniffles
++++ b/sniffles
+@@ -132,7 +132,7 @@
+     if config.dev_progress_log:
+         logging.getLogger('sniffles.progress').setLevel(logging.INFO)
+ 
+-    if config.mode == "call_sample":
++    if config.mode in ("call_sample", "genotype_vcf"):
+         if config.sample_id is None:
+             # config.sample_id,_=os.path.splitext(os.path.basename(config.input))
+             config.sample_ids_vcf = [(0, "SAMPLE")]
